@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# install dev containers CLI
+curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+echo "==> Installing Dev Containers CLI..."
+sudo npm install -g @devcontainers/cli
 
 # Set up shell aliases
 echo "==> Setting up shell aliases..."
@@ -10,9 +14,6 @@ alias clauded='claude --dangerously-skip-permissions'
 
 EOF
 
-echo "==> Adding project-workflow marketplace..."
-claude plugin marketplace add https://github.com/segFallt/project-workflow-claude-plugin.git
-
 # Temporary fix to use npx for claude code cache bug
-echo "alias claude='npx -y @anthropic-ai/claude-code'" >> ~/.bashrc
+# echo "alias claude='npx -y @anthropic-ai/claude-code'" >> ~/.bashrc
 source ~/.bashrc

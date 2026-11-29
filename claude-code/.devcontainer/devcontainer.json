@@ -19,7 +19,9 @@
 			"uid": "1000",
 			"gid": "1000"
 		},
-		"ghcr.io/devcontainers/features/docker-in-docker:2": {},
+		"ghcr.io/devcontainers/features/docker-in-docker:4": {
+			"moby": false
+		},
 		// USE BELOW FOR WINDOWS DOCKER DESKTOP COMPATIBILITY ISSUE
 		// "ghcr.io/devcontainers/features/docker-in-docker:1": {
 		// 	"version": "27"
@@ -33,7 +35,8 @@
 		// "ghcr.io/devcontainers/features/aws-cli:1": {},
 		"ghcr.io/devcontainers/features/python:1": {
 			"version": "3.12"
-		}
+		},
+		"ghcr.io/devcontainers/features/node:2": {}
 	},
 	"overrideCommand": false,
 	"mounts": [

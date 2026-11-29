@@ -1,7 +1,29 @@
 {
   "enabledPlugins": {
-    "superpowers@claude-plugins-official": true,
     "feature-dev@claude-plugins-official": true,
-    "ralph-loop@claude-plugins-official": true
+    "ralph-loop@claude-plugins-official": true,
+    "project-workflows@project-workflows-marketplace": true,
+    "ponytail@ponytail": true,
+    "superpowers@anthropic-plugin-directory": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-plugins-official": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      }
+    },
+    "project-workflows-marketplace": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/segFallt/project-workflow-claude-plugin.git"
+      }
+    },
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    }
   }
 }
