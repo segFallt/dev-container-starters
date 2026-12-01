@@ -1,0 +1,69 @@
+{
+	"name": "opencode-full",
+	"build": {
+		"dockerfile": "Dockerfile"
+	},
+	"features": {
+		"ghcr.io/devcontainers/features/common-utils:2": {
+			"installZsh": "true",
+			"upgradePackages": "true",
+			"username": "vscode",
+			"uid": "1000",
+			"gid": "1000"
+		},
+		// docker-in-docker is needed for the `docker run` / `docker exec` allow rules in opencode.jsonc
+		"ghcr.io/devcontainers/features/docker-in-docker:4": {
+			"moby": false
+		},
+		// USE BELOW FOR WINDOWS DOCKER DESKTOP COMPATIBILITY ISSUE
+		// "ghcr.io/devcontainers/features/docker-in-docker:1": {
+		// 	"version": "27"
+		// },
+		// Enable this feature to use scripts/aws-cli-login.sh (Bedrock via AWS SSO)
+		// "ghcr.io/devcontainers/features/aws-cli:1": {},
+		// python3 is used by scripts/aws-cli-login.sh
+		"ghcr.io/devcontainers/features/python:1": {
+			"version": "3.12"
+		},
+		// provides npm, used by post-create.sh to install the Dev Containers CLI
+		"ghcr.io/devcontainers/features/node:2": {}
+	},
+	"overrideCommand": false,
+	"mounts": [
+		// "source=${localEnv:HOME}/.aws,target=/home/vscode/.aws,type=bind,consistency=cached",
+		// Persist OpenCode state in a sibling folder (not your host's live OpenCode directories):
+		// "source=${localWorkspaceFolder}/../.opencode-home/share,target=/home/vscode/.local/share/opencode,type=bind",
+		// "source=${localWorkspaceFolder}/../.opencode-home/config,target=/home/vscode/.config/opencode,type=bind"
+	],
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"ms-azuretools.vscode-docker",
+				"dbaeumer.vscode-eslint",
+				"esbenp.prettier-vscode"
+			],
+			"settings": {
+				"editor.formatOnSave": true,
+				"editor.defaultFormatter": "esbenp.prettier-vscode",
+				"editor.codeActionsOnSave": {
+					"source.fixAll.eslint": "explicit"
+				},
+				"terminal.integrated.defaultProfile.linux": "zsh",
+				"terminal.integrated.profiles.linux": {
+					"bash": {
+						"path": "bash",
+						"icon": "terminal-bash"
+					},
+					"zsh": {
+						"path": "zsh"
+					}
+				}
+			}
+		}
+	},
+	// "forwardPorts": [38561],
+	"postCreateCommand": "/bin/bash ./.devcontainer/post-create.sh",
+	"remoteUser": "vscode",
+	"workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+	"workspaceFolder": "/workspace"
+}
