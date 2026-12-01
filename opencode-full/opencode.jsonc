@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "edit",     "resource": "*",             "effect": "ask" },
+    { "action": "webfetch", "resource": "*",             "effect": "ask" },
+    { "action": "shell",    "resource": "*",             "effect": "ask" },
+    { "action": "shell",    "resource": "cat *",         "effect": "allow" },
+    { "action": "shell",    "resource": "find *",        "effect": "allow" },
+    { "action": "shell",    "resource": "docker run *",  "effect": "allow" },
+    { "action": "shell",    "resource": "docker exec *", "effect": "allow" }
+  ]
+}
