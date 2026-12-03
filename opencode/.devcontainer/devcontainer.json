@@ -8,29 +8,49 @@
 			"installZsh": "true",
 			"upgradePackages": "true",
 			"username": "vscode",
-			"uid": "1000",
-			"gid": "1000"
+			"userUid": "1000",
+			"userGid": "1000",
+			"sudoers": false
 		},
-		// docker-in-docker is needed for the `docker run` / `docker exec` allow rules in opencode.jsonc
-		"ghcr.io/devcontainers/features/docker-in-docker:4": {
-			"moby": false
-		},
-		// USE BELOW FOR WINDOWS DOCKER DESKTOP COMPATIBILITY ISSUE
-		// "ghcr.io/devcontainers/features/docker-in-docker:1": {
-		// 	"version": "27"
-		// },
 		"ghcr.io/segfallt/dev-container-features/opencode:1": {},
-		// Enable this feature to use scripts/aws-cli-login.sh (Bedrock via AWS SSO)
+		// Enable this feature to use scripts/aws-cli-login.sh (Bedrock via AWS SSO).
+		// Also add it to overrideFeatureInstallOrder below, before ./strip-setuid.
 		// "ghcr.io/devcontainers/features/aws-cli:1": {},
 		// python3 is used by scripts/aws-cli-login.sh
 		"ghcr.io/devcontainers/features/python:1": {
 			"version": "3.12"
 		},
 		// provides npm, used by post-create.sh to install the Dev Containers CLI
-		"ghcr.io/devcontainers/features/node:2": {}
+		"ghcr.io/devcontainers/features/node:2": {},
+		// Removes every setuid/setgid bit from the image and gives newuidmap/newgidmap file capabilities.
+		"./strip-setuid": {}
+	},
+	// Install order: every listed feature outranks the unlisted ones, so list them all, with strip-setuid last
+	// (common-utils adds sudo and can reinstall uidmap with a setuid bit; the strip has to run after both).
+	"overrideFeatureInstallOrder": [
+		"ghcr.io/devcontainers/features/common-utils",
+		"ghcr.io/devcontainers/features/node",
+		"ghcr.io/devcontainers/features/python",
+		"ghcr.io/segfallt/dev-container-features/opencode",
+		"./strip-setuid"
+	],
+	// Rootless Docker without privileged mode, needed for the `docker run` / `docker exec` allow rules in opencode.jsonc.
+	// See README.md for why each setting is needed and what it costs.
+	// seccomp is Docker's default profile plus the namespace and mount syscalls (seccomp-rootless.json, passed in runArgs).
+	"securityOpt": ["systempaths=unconfined", "apparmor=unconfined"],
+	"runArgs": [
+		"--device=/dev/net/tun",
+		"--security-opt=seccomp=${localWorkspaceFolder}/.devcontainer/seccomp-rootless.json"
+	],
+	// docker-init as PID 1 reaps the shims of exited inner containers, which would otherwise pile up as zombies.
+	"init": true,
+	"containerEnv": {
+		"DOCKER_HOST": "unix:///home/vscode/.docker-run/docker.sock"
 	},
 	"overrideCommand": false,
 	"mounts": [
+		// Docker's image and container storage: keeps images across rebuilds and avoids overlay-on-overlay storage.
+		"source=opencode-docker-${devcontainerId},target=/home/vscode/.local/share/docker,type=volume",
 		// "source=${localEnv:HOME}/.aws,target=/home/vscode/.aws,type=bind,consistency=cached",
 		// Persist OpenCode state in a sibling folder (not your host's live OpenCode directories):
 		// "source=${localWorkspaceFolder}/../.opencode-home/share,target=/home/vscode/.local/share/opencode,type=bind",
