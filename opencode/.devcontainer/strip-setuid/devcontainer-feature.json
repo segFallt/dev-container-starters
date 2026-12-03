@@ -1,0 +1,6 @@
+{
+    "id": "strip-setuid",
+    "version": "1.0.0",
+    "name": "Strip setuid and setgid bits",
+    "description": "Removes every setuid and setgid bit from the image and gives newuidmap and newgidmap file capabilities, so no program in the dev container can raise the user to root. Must be the last feature to install."
+}
