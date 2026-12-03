@@ -43,6 +43,7 @@ The folder is self-contained: it doesn't reference any other starter.
 | File | Purpose |
 |------|---------|
 | `.devcontainer/devcontainer.json` | Container definition: features, security settings, mounts, VS Code settings |
+| `.devcontainer/seccomp-rootless.json` | Seccomp profile: Docker's default profile plus the syscalls rootless Docker needs |
 | `.devcontainer/Dockerfile` | Base image (Debian, `vscode` user) plus rootless Docker |
 | `.devcontainer/start-docker.sh` | Image entrypoint: starts the rootless Docker daemon, then runs the container's command |
 | `.devcontainer/strip-setuid/` | Local dev container feature that removes setuid and setgid bits from the image |
@@ -85,7 +86,7 @@ Docker only documents rootless Docker inside a container together with `--privil
 
 | Setting | Where | Why |
 |---------|-------|-----|
-| `seccomp=unconfined` | `securityOpt` | The default seccomp profile blocks the namespace and mount calls rootless Docker makes |
+| `--security-opt=seccomp=${localWorkspaceFolder}/.devcontainer/seccomp-rootless.json` | `runArgs` | Docker's default seccomp profile blocks the namespace and mount calls rootless Docker makes. This profile is the default one plus the namespace, mount, hostname and `pivot_root` calls, with `keyctl` refused with `ENOSYS`. See [The seccomp profile](#the-seccomp-profile) |
 | `systempaths=unconfined` | `securityOpt` | The daemon needs to mount a `/proc` for its user namespace, which Docker's masked `/proc` paths prevent |
 | `apparmor=unconfined` | `securityOpt` | On Debian and Ubuntu hosts, Docker's default AppArmor profile denies `mount`. Hosts without AppArmor ignore it |
 | `--device=/dev/net/tun` | `runArgs` | Networking for the inner containers (slirp4netns) |
@@ -104,13 +105,44 @@ The `vscode` user has no `sudo`, no password and no way to become root, and the 
 
 To install OS packages, add them to `.devcontainer/Dockerfile` (the `apt-get install` step, as root before `USER vscode`) and rebuild the container (**F1** → **Dev Containers: Rebuild Container**). `npm install -g` works without root, because the `nvm` group that `vscode` belongs to can write to Node.js's install folder.
 
+### The seccomp profile
+
+A seccomp filter is active in the container (`Seccomp: 2` in `/proc/self/status`). `.devcontainer/seccomp-rootless.json` is [Docker's default profile](https://github.com/moby/profiles/blob/main/seccomp/default.json) with two added rules. The first allows these syscalls even without `CAP_SYS_ADMIN`, which the container does not have:
+
+* namespaces: `unshare`, `setns`, and `clone` with namespace flags
+* mounts: `mount`, `umount`, `umount2`, `mount_setattr`, `move_mount`, `open_tree`, `fsopen`, `fsconfig`, `fsmount`, `fspick`
+* hostnames: `sethostname`, `setdomainname`
+* `pivot_root`, which `runc` uses to start the inner containers
+
+The second rule keeps `keyctl` refused but makes it return `ENOSYS` instead of the default `EPERM`. `runc` calls `keyctl` to give each inner container its own session keyring, and it carries on when the call returns `ENOSYS` (keyrings unsupported) but fails the container start on `EPERM`. Nothing else differs from Docker's default profile. `clone3` stays as upstream has it: it returns `ENOSYS` without `CAP_SYS_ADMIN`, and glibc then falls back to `clone`.
+
+These groups stay blocked, as in Docker's default profile:
+
+* `bpf`, `perf_event_open`, `fanotify_init`, `syslog`, `quotactl`, `quotactl_fd`, `lookup_dcookie` and the `lsm_*` calls (allowed upstream only with a capability the container does not have)
+* `io_uring_*`, `keyctl` (refused with `ENOSYS`, see above), `add_key`, `request_key` and `userfaultfd` (blocked for every container)
+
+**Pinned upstream commit.** The profile was built from [`seccomp/default.json` at moby/profiles commit `9ee3204f0d0cfa19ca2c6a7b0fcf5a2b353954ae`](https://github.com/moby/profiles/blob/9ee3204f0d0cfa19ca2c6a7b0fcf5a2b353954ae/seccomp/default.json) (2026-11-10). JSON has no comments, so the commit is recorded here. To compare or refresh it, download the file at that commit and run `diff <(jq -S . upstream-default.json) <(jq -S . .devcontainer/seccomp-rootless.json)`: the only differences are the last two entries of `syscalls`, the ones with a `comment`. To move to a newer upstream profile, download it, append those two entries at the end of its `syscalls` array, save the result as `seccomp-rootless.json`, record the new commit here, and rebuild.
+
+**Limits.**
+
+* The profile is passed as a host path (`${localWorkspaceFolder}`), which the Docker client on your machine reads. **Clone Repository in Container Volume** has no `${localWorkspaceFolder}`, so it is not supported with this profile. Open a local folder instead, or use the fallback below.
+* Docker Desktop with Enhanced Container Isolation (Sysbox) doesn't support custom seccomp profiles. ECI can't run this setup anyway (see [Hosts that need the privileged opt-in](#hosts-that-need-the-privileged-opt-in)), and ECI users already take the privileged opt-in.
+
+**Fallback: switch the filter off.** If the profile does not work on your host (for example, `docker run` inside the container fails with `operation not permitted` and works again with the filter off, or your Docker rejects the profile path), make two edits in `.devcontainer/devcontainer.json`, then rebuild:
+
+1. Remove the entry `"--security-opt=seccomp=${localWorkspaceFolder}/.devcontainer/seccomp-rootless.json"` from `runArgs`.
+2. Add `"seccomp=unconfined"` back to `securityOpt`: `["seccomp=unconfined", "systempaths=unconfined", "apparmor=unconfined"]`.
+
+This widens the kernel attack surface: with no filter, a process in the container can call every syscall the kernel offers, including the blocked groups above. You can then delete `seccomp-rootless.json`.
+
 ### The remaining risks
 
-**A kernel bug.** With seccomp off and unprivileged user namespaces available, a process in the container has a large part of the Linux kernel's attack surface in reach. A bug in the kernel could let it escape the running container. That route needs an unpatched kernel bug (or a bug in `newuidmap`/`newgidmap`, the only programs with file capabilities), not a single command, but it is not closed. Keep your host's kernel patched.
+**A kernel bug.** The seccomp filter limits how much of the kernel a process in the container can reach, but the namespace and mount syscalls it allows are the same ones that let a process use unprivileged user namespaces, and inside one it has far more of the kernel (mounts, networking, `/proc`) in reach than a normal container process. A bug in the kernel could let it escape the running container. That route needs an unpatched kernel bug (or a bug in `newuidmap`/`newgidmap`, the only programs with file capabilities), not a single command, but it is not closed. Keep your host's kernel patched.
 
 **Edits to files that your machine acts on.** The whole project folder is mounted read-write at `/workspace`, so an agent in the container can change any file in it, and some of those files are run or read by tools on your machine:
 
 * `.devcontainer/devcontainer.json`: an `initializeCommand` runs on the host, and `"privileged": true`, a `sudoers` entry or a `docker-in-docker` feature takes effect when the container is next created.
+* `.devcontainer/seccomp-rootless.json`: your machine's Docker client reads it and applies it when the container is next created, so a changed `defaultAction` or an added rule silently loosens the filter at the next rebuild. Compare it with the pinned upstream file as described in [The seccomp profile](#the-seccomp-profile).
 * `.git/hooks/`, `.git/config` and `.git/info/`: git on your machine runs hooks and settings such as `core.fsmonitor`, `core.pager`, `diff.external` and clean filters (set in `.git/config`, applied through `.git/info/attributes`) during routine commands, including `git status` and `git diff`. A source-control diff does not show changes to `.git/`.
 * `.vscode/` (tasks and settings) and `.claude/`: VS Code and Claude Code on your machine read them when you reopen the folder.
 
@@ -136,7 +168,7 @@ On Debian and Ubuntu hosts, `apparmor=unconfined` also removes the one barrier D
 
 ### Hosts that need the privileged opt-in
 
-Hosts whose Docker runs rootless, and Docker Desktop with Enhanced Container Isolation (ECI), can't map the `100000:65536` ID range, so rootless Docker does not start inside the container. Use the [privileged opt-in](#the-privileged-opt-in) below on those hosts. It is contained on both. SELinux-enforcing hosts (for example Fedora and RHEL) are untested, so use the opt-in there too, or on any host where the daemon does not start.
+Hosts whose Docker runs rootless, and Docker Desktop with Enhanced Container Isolation (ECI), can't map the `100000:65536` ID range, so rootless Docker does not start inside the container. ECI also doesn't support custom seccomp profiles. Use the [privileged opt-in](#the-privileged-opt-in) below on those hosts. It is contained on both. SELinux-enforcing hosts (for example Fedora and RHEL) are untested, so use the opt-in there too, or on any host where the daemon does not start.
 
 This setup was tested only nested inside a privileged docker-in-docker dev container on an Ubuntu host. Docker's default AppArmor profile is not applied to nested containers there. Docker Desktop, WSL 2, macOS, real Debian and Ubuntu hosts, rootless hosts, ECI and SELinux were not tested; what is expected there comes from documentation and source code. [docs/docker-hosts.md](https://github.com/segFallt/dev-container-starters/blob/main/docs/docker-hosts.md) describes how Docker runs on each host OS and what each mode of docker-in-docker reaches.
 
@@ -163,9 +195,9 @@ To switch:
      ```
    * In the `common-utils` feature, set `"sudoers": true` (the `userUid`/`userGid` options stay).
    * Remove the `./strip-setuid` feature and the whole `overrideFeatureInstallOrder` property.
-   * Remove `securityOpt`, `runArgs` (the `--device=/dev/net/tun` entry), the Docker data volume entry in `mounts` (`source=claude-code-docker-${devcontainerId}...`) and `containerEnv` with `DOCKER_HOST`.
+   * Remove `securityOpt`, `runArgs` (the `--device=/dev/net/tun` entry and the `--security-opt=seccomp=...` entry), the Docker data volume entry in `mounts` (`source=claude-code-docker-${devcontainerId}...`) and `containerEnv` with `DOCKER_HOST`.
 2. In `.devcontainer/Dockerfile`, remove everything the rootless setup added: the `USER root` line and the steps from `rm -f /etc/sudoers.d/vscode` to the `COPY` of `start-docker.sh` (Docker install, subordinate IDs, runtime and data directories), and the `ENTRYPOINT`. Keep the base image, `USER vscode`, `WORKDIR`, `SHELL` and `CMD`.
-3. Delete `.devcontainer/start-docker.sh` and the `.devcontainer/strip-setuid/` folder.
+3. Delete `.devcontainer/start-docker.sh`, `.devcontainer/seccomp-rootless.json` and the `.devcontainer/strip-setuid/` folder.
 4. Rebuild: **F1** → **Dev Containers: Rebuild Container**.
 
 The `docker-in-docker` feature starts its own daemon as root and gives the `vscode` user passwordless `sudo` through common-utils, as the starter did before this change.

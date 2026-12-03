@@ -36,8 +36,12 @@
 		"./strip-setuid"
 	],
 	// Rootless Docker without privileged mode. See README.md for why each setting is needed and what it costs.
-	"securityOpt": ["seccomp=unconfined", "systempaths=unconfined", "apparmor=unconfined"],
-	"runArgs": ["--device=/dev/net/tun"],
+	// seccomp is Docker's default profile plus the namespace and mount syscalls (seccomp-rootless.json, passed in runArgs).
+	"securityOpt": ["systempaths=unconfined", "apparmor=unconfined"],
+	"runArgs": [
+		"--device=/dev/net/tun",
+		"--security-opt=seccomp=${localWorkspaceFolder}/.devcontainer/seccomp-rootless.json"
+	],
 	// docker-init as PID 1 reaps the shims of exited inner containers, which would otherwise pile up as zombies.
 	"init": true,
 	"containerEnv": {
