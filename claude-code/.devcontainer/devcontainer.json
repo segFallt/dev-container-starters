@@ -8,29 +8,45 @@
 			"installZsh": "true",
 			"upgradePackages": "true",
 			"username": "vscode",
-			"uid": "1000",
-			"gid": "1000"
+			"userUid": "1000",
+			"userGid": "1000",
+			"sudoers": false
 		},
-		"ghcr.io/devcontainers/features/docker-in-docker:4": {
-			"moby": false
-		},
-		// USE BELOW FOR WINDOWS DOCKER DESKTOP COMPATIBILITY ISSUE
-		// "ghcr.io/devcontainers/features/docker-in-docker:1": {
-		// 	"version": "27"
-		// },
 		"ghcr.io/segfallt/dev-container-features/claude-code:latest": {
 			"version": "latest",
             "installDefaultPermissions": true,
 			"nodeVersion": "lts"
 		},
+		// To enable a feature such as aws-cli, also add it to overrideFeatureInstallOrder below, before ./strip-setuid.
 		// "ghcr.io/devcontainers/features/aws-cli:1": {},
 		"ghcr.io/devcontainers/features/python:1": {
 			"version": "3.12"
 		},
-		"ghcr.io/devcontainers/features/node:2": {}
+		"ghcr.io/devcontainers/features/node:2": {},
+		// Removes every setuid/setgid bit from the image and gives newuidmap/newgidmap file capabilities.
+		"./strip-setuid": {}
+	},
+	// Install order: every listed feature outranks the unlisted ones, so list them all, with strip-setuid last
+	// (common-utils adds sudo and can reinstall uidmap with a setuid bit; the strip has to run after both).
+	"overrideFeatureInstallOrder": [
+		"ghcr.io/devcontainers/features/common-utils",
+		"ghcr.io/devcontainers/features/node",
+		"ghcr.io/devcontainers/features/python",
+		"ghcr.io/segfallt/dev-container-features/claude-code",
+		"./strip-setuid"
+	],
+	// Rootless Docker without privileged mode. See README.md for why each setting is needed and what it costs.
+	"securityOpt": ["seccomp=unconfined", "systempaths=unconfined", "apparmor=unconfined"],
+	"runArgs": ["--device=/dev/net/tun"],
+	// docker-init as PID 1 reaps the shims of exited inner containers, which would otherwise pile up as zombies.
+	"init": true,
+	"containerEnv": {
+		"DOCKER_HOST": "unix:///home/vscode/.docker-run/docker.sock"
 	},
 	"overrideCommand": false,
 	"mounts": [
+		// Docker's image and container storage: keeps images across rebuilds and avoids overlay-on-overlay storage.
+		"source=claude-code-docker-${devcontainerId},target=/home/vscode/.local/share/docker,type=volume",
 		// "source=${localEnv:HOME}/.aws,target=/home/vscode/.aws,type=bind,consistency=cached",
 		// "source=../.claude-code-home/.claude,target=/home/vscode/.claude,type=bind,consistency=cached"
 	],
