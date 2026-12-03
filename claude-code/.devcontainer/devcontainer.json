@@ -3,14 +3,6 @@
 	"build": {
 		"dockerfile": "Dockerfile"
 	},
-	"runArgs": [
-		"--cap-add=NET_ADMIN",
-		"--cap-add=NET_RAW"
-
-		// "--network=host",
-		// "--init",
-		// "--privileged"
-  	],
 	"features": {
 		"ghcr.io/devcontainers/features/common-utils:2": {
 			"installZsh": "true",
@@ -29,7 +21,6 @@
 		"ghcr.io/segfallt/dev-container-features/claude-code:latest": {
 			"version": "latest",
             "installDefaultPermissions": true,
-			"installSystemDeps": true,
 			"nodeVersion": "lts"
 		},
 		// "ghcr.io/devcontainers/features/aws-cli:1": {},
@@ -70,7 +61,7 @@
 			}
 		}
 	},
-	// "forwardPorts": [38561],
+	// Ports opened inside the container on 127.0.0.1 (e.g. the superpowers visual companion) reach the host through VS Code's automatic port forwarding; no runArgs, appPort or host networking needed.
 	"postCreateCommand": "/bin/bash ./.devcontainer/post-create.sh",
 	"remoteUser": "vscode",
 	"workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
