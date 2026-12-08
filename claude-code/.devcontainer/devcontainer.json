@@ -19,6 +19,8 @@
 		},
 		// To enable a feature such as aws-cli, also add it to overrideFeatureInstallOrder below, before ./strip-setuid.
 		// "ghcr.io/devcontainers/features/aws-cli:1": {},
+		// Uncommenting this one line enables PlantUML and Mermaid tooling (see README.md). Unlike the aws-cli rule above, it needs no overrideFeatureInstallOrder entry: ./strip-setuid declares installsAfter for it, so it still installs last.
+		// "ghcr.io/segfallt/dev-container-features/documentation-as-code:1": { "plantumlVersion": "1.2026.2", "mermaidVersion": "11.4.1" },
 		// version 3.12 fails: the feature installs the newest pipx (1.19.3), which rejects the feature's group-writable PIPX_HOME; os-provided uses Debian's python3 and pipx (1.7.1 on Debian 13, which has no such check)
 		"ghcr.io/devcontainers/features/python:1": {
 			"version": "os-provided"

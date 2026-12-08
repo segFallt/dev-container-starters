@@ -46,7 +46,7 @@ The folder is self-contained: it doesn't reference any other starter.
 | `.devcontainer/seccomp-rootless.json` | Seccomp profile: Docker's default profile plus the syscalls rootless Docker needs |
 | `.devcontainer/Dockerfile` | Base image (Debian, `vscode` user) plus rootless Docker |
 | `.devcontainer/start-docker.sh` | Image entrypoint: starts the rootless Docker daemon, then runs the container's command |
-| `.devcontainer/strip-setuid/` | Local dev container feature that removes setuid and setgid bits from the image |
+| `.devcontainer/strip-setuid/` | Local dev container feature that removes setuid and setgid bits from the image. Its `devcontainer-feature.json` lists `ghcr.io/segfallt/dev-container-features/documentation-as-code` in `installsAfter` (the `claude-code` starter can enable that feature), so every build resolves that feature from ghcr.io (`latest`), although this starter does not use it |
 | `.devcontainer/post-create.sh` | Installs the Dev Containers CLI and adds the `opencoded` alias |
 | `AGENTS.md` | Project instructions that OpenCode loads from the workspace root |
 | `opencode.jsonc` | OpenCode permission rules |

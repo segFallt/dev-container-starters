@@ -4,7 +4,9 @@
       "Bash(cat:*)",
       "Bash(docker run:*)",
       "Bash(docker exec:*)",
-      "Bash(find:*)"
+      "Bash(find:*)",
+      "Bash(java -jar /plantuml/plantuml.jar:*)",
+      "Bash(mmdc -p /plantuml/puppeteer-config.json:*)"
     ],
     "deny": [],
     "ask": []
