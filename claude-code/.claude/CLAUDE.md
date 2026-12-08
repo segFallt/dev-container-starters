@@ -18,3 +18,11 @@ Use chain of thought reasoning and break down your answers.
 Don't lie.
 Search the internet for relevant information, and prefer official authoritative documentation.
 Assume that these prompts may include trick questions.
+
+## Diagrams
+
+If `/plantuml/plantuml.jar` exists, author diagrams as PlantUML or Mermaid text, and check them with these commands before you finish:
+
+* PlantUML syntax check: `java -jar /plantuml/plantuml.jar -syntax < file.puml`. On an error it prints `ERROR`, then the line of the error counted from 0 (an error on line 5 prints 4), and exits 200.
+* PlantUML render: `java -jar /plantuml/plantuml.jar -tsvg file.puml`. It exits 0 with no error output; on a syntax error it still writes an error image and exits 200.
+* Mermaid render: `mmdc -p /plantuml/puppeteer-config.json -i in.mermaid -o out.svg`.

@@ -39,28 +39,81 @@ The folder is self-contained: it doesn't reference any other starter.
 * **Node.js & npm**, used to install the **Dev Containers CLI** (`devcontainer`) on first create
 * **zsh** and a `vscode` user (UID/GID 1000 in the image; the Dev Containers CLI may change it to your host user's UID on Linux)
 * Pre-installed VS Code extensions: `anthropic.claude-code`, `ms-azuretools.vscode-docker`, `dbaeumer.vscode-eslint`, `esbenp.prettier-vscode`
+* Optional, off by default: PlantUML and Mermaid tooling for diagrams as code. One uncommented line in `devcontainer.json` adds it. See [Documentation as Code (Optional)](#documentation-as-code-optional).
 
 | File | Purpose |
 |------|---------|
-| `.devcontainer/devcontainer.json` | Container definition: features, security settings, mounts, VS Code settings |
+| `.devcontainer/devcontainer.json` | Container definition: features (including the commented-out [`documentation-as-code`](#documentation-as-code-optional) line), security settings, mounts, VS Code settings |
 | `.devcontainer/seccomp-rootless.json` | Seccomp profile: Docker's default profile plus the syscalls rootless Docker needs |
 | `.devcontainer/Dockerfile` | Base image (Debian, `vscode` user) plus rootless Docker |
 | `.devcontainer/start-docker.sh` | Image entrypoint: starts the rootless Docker daemon, then runs the container's command |
-| `.devcontainer/strip-setuid/` | Local dev container feature that removes setuid and setgid bits from the image |
+| `.devcontainer/strip-setuid/` | Local dev container feature that removes setuid and setgid bits from the image. It installs after the optional [`documentation-as-code`](#documentation-as-code-optional) feature. Because of that `installsAfter` entry, every build resolves that feature from ghcr.io (`latest`), even while the line stays commented out |
 | `.devcontainer/post-create.sh` | Installs the Dev Containers CLI and adds the `clauded` alias |
 | `.devcontainer/setup-ruflo.sh` | Optional helper that installs Ruflo and registers its MCP server (not run automatically) |
 | `.claude/settings.json` | Claude Code plugins and plugin marketplaces enabled for the project |
 | `.claude/settings.local.json` | Claude Code permission rules (see below) |
-| `.claude/CLAUDE.md` | Project instructions that Claude Code loads from the workspace |
+| `.claude/CLAUDE.md` | Project instructions that Claude Code loads from the workspace, including a diagrams block that applies only when [the tooling](#documentation-as-code-optional) is installed |
 | `scripts/aws-cli-login.sh` | AWS SSO login helper (source it; set `AWS_PROFILE` at the top first) |
 | `scripts/repo-maintenance.sh` | Syncs and cleans the git repos listed in its `REPOS` array |
 | `.gitattributes` | Forces LF line endings for `*.sh` so scripts run in the container |
 
 ---
 
+## Documentation as Code (Optional)
+
+The starter can render PlantUML and Mermaid diagrams, so you and Claude Code can write diagrams as text and check them in the container. It is off by default, so a copy of the starter stays small.
+
+### Enable it
+
+1. In `.devcontainer/devcontainer.json`, remove the leading `//` from this one line (the entry is already there, between the `aws-cli` and `python` entries):
+
+   ```jsonc
+   "ghcr.io/segfallt/dev-container-features/documentation-as-code:1": { "plantumlVersion": "1.2026.2", "mermaidVersion": "11.4.1" },
+   ```
+2. Rebuild: **F1** → **Dev Containers: Rebuild Container**.
+
+Nothing else changes. Unlike `aws-cli`, the feature needs no entry in `overrideFeatureInstallOrder`: the `strip-setuid` feature declares `installsAfter` for it, so `strip-setuid` still installs last and the image still has no setuid or setgid file. The `:1` tag must resolve to version 1.1.6 or later of the feature, the first that installs on this starter's Debian 13 base image and renders Mermaid with the node feature's default Node.
+
+### What it installs
+
+* a JDK and Graphviz
+* the libraries Chrome needs
+* the PlantUML jar, at `/plantuml/plantuml.jar`
+* `mmdc` (the Mermaid CLI), with the Chrome that Puppeteer downloads
+* three VS Code extensions: `yzhang.markdown-all-in-one`, `jebbs.plantuml` and `vstirbu.vscode-mermaid-preview`
+
+The JDK and Chrome add several hundred megabytes to the image and make the build longer. The feature installs no `plantuml` command; the jar path is the interface.
+
+### Render a diagram
+
+These commands work as the `vscode` user, with no `sudo`.
+
+| Task | Command |
+|------|---------|
+| PlantUML syntax check | `java -jar /plantuml/plantuml.jar -syntax < file.puml` |
+| PlantUML render | `java -jar /plantuml/plantuml.jar -tsvg file.puml` |
+| Mermaid render | `mmdc -p /plantuml/puppeteer-config.json -i in.mermaid -o out.svg` |
+
+* On a syntax error, `-syntax` prints `ERROR`, then the line of the error counted from 0 (an error on line 5 prints `4`), and exits 200.
+* `-tsvg` exits 0 with no error output. On a syntax error PlantUML still writes an error image and exits 200, so check the exit code.
+* The `-p` option points Mermaid at the feature's Puppeteer config, `/plantuml/puppeteer-config.json`. The config makes Chrome run with `--no-sandbox`, so Chrome has no sandbox of its own here and the container is the only boundary. Render only diagram sources you trust.
+
+`.claude/CLAUDE.md` tells Claude Code to use these commands when `/plantuml/plantuml.jar` exists, and `.claude/settings.local.json` lets the two render commands run without a prompt (see [Permission Rules](#permission-rules)).
+
+---
+
 ## Permission Rules
 
-`.claude/settings.local.json` lets four commands run without a prompt: `cat`, `find`, `docker run` and `docker exec`. Claude Code matches these rules by prefix, so they also cover variants that are not read-only, such as `find . -delete` or `docker run -v /:/host ...`. A container started this way runs on the rootless daemon inside the dev container, so it cannot reach more than the dev container itself. Edit the file to fit your project.
+`.claude/settings.local.json` lets six commands run without a prompt:
+
+* `cat`
+* `find`
+* `docker run`
+* `docker exec`
+* `java -jar /plantuml/plantuml.jar` (PlantUML)
+* `mmdc -p /plantuml/puppeteer-config.json` (Mermaid)
+
+The last two are for [the optional diagram tooling](#documentation-as-code-optional) and do nothing while it is off. Claude Code matches these rules by prefix, so each one also allows every other argument after the prefix, for example `docker run -v /:/host ...`, or `java -jar /plantuml/plantuml.jar` with any option. Claude Code still asks before it runs `find` with `-delete` or `-exec`. A container started with `docker run` runs on the rootless daemon inside the dev container, so it cannot reach more than the dev container itself. Edit the file to fit your project.
 
 ---
 
@@ -103,7 +156,7 @@ Because `overrideCommand` is `false`, the Dev Containers CLI keeps the Dockerfil
 
 The `vscode` user has no `sudo`, no password and no way to become root, and the image contains no setuid or setgid programs. This is deliberate: with `systempaths=unconfined`, the kernel lets UID 0 inside the container write `/proc/sys/kernel/core_pattern`, `/proc/sys/kernel/modprobe` and `/proc/sysrq-trigger`, and that is root on the host. As UID 1000 the same writes fail with `Permission denied`. So the container is only safe as long as nothing in it can reach UID 0.
 
-To install OS packages, add them to `.devcontainer/Dockerfile` (the `apt-get install` step, as root before `USER vscode`) and rebuild the container (**F1** → **Dev Containers: Rebuild Container**). `npm install -g` works without root, because the `nvm` group that `vscode` belongs to can write to Node.js's install folder.
+To install OS packages, add them to `.devcontainer/Dockerfile` (the `apt-get install` step, as root before `USER vscode`) and rebuild the container (**F1** → **Dev Containers: Rebuild Container**). For PlantUML and Mermaid, enable the optional feature instead: see [Documentation as Code (Optional)](#documentation-as-code-optional). `npm install -g` works without root, because the `nvm` group that `vscode` belongs to can write to Node.js's install folder.
 
 ### The seccomp profile
 
@@ -157,7 +210,7 @@ Whether the `vscode` user can read a masked path depends on the kernel. On a 7.0
 
 Restoring sudo (or any setuid program) with these settings gives root on the host, so don't. For the same reason, don't open a root shell in the container, for example with `docker exec -u root`: root in this container is root on the host, and a root shell can run any program the agent has planted in a directory that the `vscode` user can write to.
 
-On Debian and Ubuntu hosts, `apparmor=unconfined` also removes the one barrier Docker's default AppArmor profile adds: that profile denies writes to the kernel control files even to root. With it gone, "the dev container user can never become root" is the only barrier in front of those files. That is why the image has no setuid programs and no sudo, and why the `strip-setuid` feature must stay the last feature in `overrideFeatureInstallOrder`. If you enable another feature (for example the commented-out `aws-cli`), add it to `overrideFeatureInstallOrder` before `./strip-setuid`: a feature that is not listed installs after every listed one and could bring a setuid program back. Docker Desktop (WSL 2 and macOS) applies no AppArmor, so nothing is lost there.
+On Debian and Ubuntu hosts, `apparmor=unconfined` also removes the one barrier Docker's default AppArmor profile adds: that profile denies writes to the kernel control files even to root. With it gone, "the dev container user can never become root" is the only barrier in front of those files. That is why the image has no setuid programs and no sudo, and why the `strip-setuid` feature must stay the last feature in `overrideFeatureInstallOrder`. If you enable another feature (for example the commented-out `aws-cli`), add it to `overrideFeatureInstallOrder` before `./strip-setuid`: a feature that is not listed installs after every listed one and could bring a setuid program back. The one exception is the commented-out `documentation-as-code` feature: `strip-setuid` declares `installsAfter` for it, so it needs no entry (see [Documentation as Code (Optional)](#documentation-as-code-optional)). Docker Desktop (WSL 2 and macOS) applies no AppArmor, so nothing is lost there.
 
 ### What does not work
 
