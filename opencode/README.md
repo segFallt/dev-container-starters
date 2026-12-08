@@ -35,7 +35,7 @@ The folder is self-contained: it doesn't reference any other starter.
 
 * **OpenCode**, installed by the [`opencode` dev container feature](https://github.com/segfallt/dev-container-features) (`ghcr.io/segfallt/dev-container-features/opencode:1`). The feature is pulled from ghcr.io when the container is built.
 * **Docker** (Docker Engine, CLI, Buildx and Compose), running rootless as the `vscode` user. It is needed by the `docker run` / `docker exec` allow rules below and by the Dev Containers CLI.
-* **Python 3.12**, used by `scripts/aws-cli-login.sh`
+* **Python 3**, Debian's own (3.13 on the Debian 13 base), used by `scripts/aws-cli-login.sh`
 * **Node.js & npm**, used to install the **Dev Containers CLI** (`devcontainer`) on first create
 * **zsh** and a `vscode` user (UID/GID 1000 in the image; the Dev Containers CLI may change it to your host user's UID on Linux)
 * Pre-installed VS Code extensions: `ms-azuretools.vscode-docker`, `dbaeumer.vscode-eslint`, `esbenp.prettier-vscode`

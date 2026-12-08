@@ -19,8 +19,9 @@
 		},
 		// To enable a feature such as aws-cli, also add it to overrideFeatureInstallOrder below, before ./strip-setuid.
 		// "ghcr.io/devcontainers/features/aws-cli:1": {},
+		// version 3.12 fails: the feature installs the newest pipx (1.19.3), which rejects the feature's group-writable PIPX_HOME; os-provided uses Debian's python3 and pipx (1.7.1 on Debian 13, which has no such check)
 		"ghcr.io/devcontainers/features/python:1": {
-			"version": "3.12"
+			"version": "os-provided"
 		},
 		"ghcr.io/devcontainers/features/node:2": {},
 		// Removes every setuid/setgid bit from the image and gives newuidmap/newgidmap file capabilities.

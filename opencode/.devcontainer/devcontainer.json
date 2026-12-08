@@ -17,8 +17,9 @@
 		// Also add it to overrideFeatureInstallOrder below, before ./strip-setuid.
 		// "ghcr.io/devcontainers/features/aws-cli:1": {},
 		// python3 is used by scripts/aws-cli-login.sh
+		// version 3.12 fails: the feature installs the newest pipx (1.19.3), which rejects the feature's group-writable PIPX_HOME; os-provided uses Debian's python3 and pipx (1.7.1 on Debian 13, which has no such check)
 		"ghcr.io/devcontainers/features/python:1": {
-			"version": "3.12"
+			"version": "os-provided"
 		},
 		// provides npm, used by post-create.sh to install the Dev Containers CLI
 		"ghcr.io/devcontainers/features/node:2": {},
