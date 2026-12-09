@@ -64,22 +64,22 @@
 				"anthropic.claude-code",
 				"dbaeumer.vscode-eslint",
 				"esbenp.prettier-vscode"
-			]
-		},
-		"settings": {
-			"editor.formatOnSave": true,
-			"editor.defaultFormatter": "esbenp.prettier-vscode",
-			"editor.codeActionsOnSave": {
-				"source.fixAll.eslint": "explicit"
-			},
-			"terminal.integrated.defaultProfile.linux": "zsh",
-			"terminal.integrated.profiles.linux": {
-				"bash": {
-					"path": "bash",
-					"icon": "terminal-bash"
+			],
+			"settings": {
+				"editor.formatOnSave": true,
+				"editor.defaultFormatter": "esbenp.prettier-vscode",
+				"editor.codeActionsOnSave": {
+					"source.fixAll.eslint": "explicit"
 				},
-				"zsh": {
-					"path": "zsh"
+				"terminal.integrated.defaultProfile.linux": "zsh",
+				"terminal.integrated.profiles.linux": {
+					"bash": {
+						"path": "bash",
+						"icon": "terminal-bash"
+					},
+					"zsh": {
+						"path": "zsh"
+					}
 				}
 			}
 		}
